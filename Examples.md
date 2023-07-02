@@ -10,8 +10,8 @@ int main()
 {
     try
     {
-        // trying to approximate square-root algorithm, using a polynomial
-        // y = f(x)
+        // trying to approximate square-root algorithm in (0,1) input range by a polynomial
+        // y = f(x) = y = c0 + x * c1 + x^2 * c2 + x^3 * c3
         const int N = 20000;
         std::vector<float> dataPointsX;
         std::vector<float> dataPointsY;
@@ -23,7 +23,9 @@ int main()
             dataPointsY.push_back(y);
         }
 
-        UFSACL::UltraFastSimulatedAnnealing<4, 10000> sim(
+        // 4 parameters: c0,c1,c2,c3 of polynomial y = c0 + c1*x + c2*x^2 + c3*x^3
+        // 100000 clones in parallel
+        UFSACL::UltraFastSimulatedAnnealing<4, 100000> sim(
             std::string("#define NUM_POINTS ") + std::to_string(N) + 
             std::string(
             R"(
@@ -39,9 +41,7 @@ int main()
 
                         // powers of x
                         float x = dataPointsX[loopId];
-                        float x1 = x; 
-                        float x2 = x1 * x1;
-                        float x3 = x2 * x1;
+
 
                         // coefficients, after scaling of normalized parameters
                         float c0 = (parameters[0] - 0.5f)*1000.0f; // (-500,+500) range
@@ -50,7 +50,7 @@ int main()
                         float c3 = (parameters[3] - 0.5f)*1000.0f; // (-500,+500) range
 
                         // approximation
-                        float yApproximation = (((c3 * x) + c2) * x + c1) * x + c0; // y = c0 + x1 * c1 + x2 * c2 + x3 * c3 but with more precision
+                        float yApproximation = (((c3 * x) + c2) * x + c1) * x + c0;
 
                         // data point value
                         float yReal = dataPointsY[loopId];
@@ -65,7 +65,7 @@ int main()
         sim.addUserInput("dataPointsX", dataPointsX);
         sim.addUserInput("dataPointsY", dataPointsY);
         sim.build();
-        std::vector<float> prm = sim.run(1, 0.001, 1.1,25,false,false,true);
+        std::vector<float> prm = sim.run(1.0f, 0.001f, 2.0f,25,false,false,true);
         
         std::cout << "y = " << (prm[0]-0.5f)*1000.0f << " + (" << (prm[1] - 0.5f) * 1000.0f << " * x) + " << " (" << (prm[2] - 0.5f) * 1000.0f << " * x^2) + " << " (" << (prm[3] - 0.5f) * 1000.0f << " * x^3)" << std::endl;
         
@@ -83,33 +83,20 @@ int main()
 output:
 
 ```
-lower energy found: 1.75101e+06
-lower energy found: 1.52596e+06
-lower energy found: 951886
-lower energy found: 761903
-lower energy found: 195567
-lower energy found: 143722
-lower energy found: 114922
-lower energy found: 100038
-lower energy found: 29285.3
-lower energy found: 24811
-lower energy found: 19638.6
-lower energy found: 14366.7
-lower energy found: 10771.8
-lower energy found: 6012.03
-lower energy found: 3056.63
-lower energy found: 2108.7
-lower energy found: 345.006
-lower energy found: 151.965
-lower energy found: 139.157
-lower energy found: 120.271
-lower energy found: 30.9334
-lower energy found: 11.9296
-lower energy found: 5.53305
-lower energy found: 4.17349
-lower energy found: 4.13678
-lower energy found: 2.7069
-lower energy found: 2.5829
-y = 0.12207 + (1.92475 * x) +  (-1.92082 * x^2) +  (0.888824 * x^3)
+lower energy found: 737634
+lower energy found: 209079
+lower energy found: 26445.2
+lower energy found: 11496.1
+lower energy found: 1097.19
+lower energy found: 553.719
+lower energy found: 30.4808
+lower energy found: 24.536
+lower energy found: 7.72375
+lower energy found: 5.25135
+lower energy found: 3.46719
+lower energy found: 2.87768
+lower energy found: 2.63414
+lower energy found: 2.61885
+y = 0.128508 + (1.92243 * x) +  (-1.96072 * x^2) +  (0.929654 * x^3)
 ```
-the result is partially overlapping with graph of square-root function in range (0,1).
+the resulting polynomial is partially overlapping with graph of square-root function in range (0,1). With 12-core ryzen cpu and gt-1030 gpu, it takes 20 seconds to complete. This is with 100k clones. Decrease number of clones to get result faster with less accuracy.
