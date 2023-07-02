@@ -291,3 +291,7 @@ circle-104: x=1.18944 y=4.51681
 circle-105: x=9.09173 y=6.12325
 ```
 ![result](https://i.snipboard.io/hGYIrS.jpg)
+
+output for 200k objects/clones, numReHeating = 15, coolingRate=1.01, after 10 minutes:
+
+![result2](https://i.snipboard.io/GZuPan.jpg)
