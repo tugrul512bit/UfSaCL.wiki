@@ -8,4 +8,4 @@ Continuously hitting the metal with hammer while it is slowly cooling makes atom
 
 Once the minimum temperature (room temperature?) is achieved, the sword has lower total potential energy that keeps atoms in place. This process can be repeated as many times as possible until a criteria is met.
 
-IfSaCL is just another simulated-annealing tool that imitates this process, with GPUs and other accelerators (uses all of them to increase throughput) by running OpenCL kernels.
+UfSaCL(Ultra-Fast Simulated-Annealing with OpenCL) is just another simulated-annealing tool that imitates this process, with GPUs and other accelerators (uses all of them to increase throughput) by running OpenCL kernels. It uses 256 workitems (gpu threads) per object(clone of current best states) to compute energy. If user wants 100000 objects in parallel, then it launches 25600000 gpu threads to compute all states.
