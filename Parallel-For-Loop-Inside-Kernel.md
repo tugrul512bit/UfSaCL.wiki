@@ -43,3 +43,5 @@ this is equal to following code:
 }
 
 ```
+
+[neural network](https://github.com/tugrul512bit/UfSaCL/wiki/Examples#neural-network-training) uses parallelFor to compute 8 neurons at once.
