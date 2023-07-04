@@ -298,8 +298,9 @@ output for 200k objects/clones, numReHeating = 15, coolingRate=1.01, after 10 mi
 
 ---
 
-Training a neural-network to compute square-root of x:
+## Neural-network Training
 
+- learns square-root of values between 0.0 and 1.0
 - 13 parameters
 - 1000 input-output training pairs (simple scalar x,sqrt(x))
 - 10000 simulated annealing operations in parallel
