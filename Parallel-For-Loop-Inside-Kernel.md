@@ -8,8 +8,8 @@ this is equivalent to a conditional execution on all threads of workgroup:
 
 ```C++                              
 {
-    const int numLoopIter = (ITERS / WorkGroupThreads) + 1;     
-        for(int iGPGPU=0;iGPGPU<numLoopIter;iGPGPU++)                          
+    const int nIter = (ITERS / WorkGroupThreads) + 1;     
+        for(int iGPGPU=0;iGPGPU<nIter;iGPGPU++)                          
         {                                                       
             const int loopId = threadId + WorkGroupThreads * iGPGPU; 
             if(loopId < ITERS)                                  
@@ -30,8 +30,8 @@ this is equal to following code:
 
 ```C++
 {
-    const int numLoopIter = (ITERS / WorkGroupThreads) + 1;     
-        for(int iGPGPU=0;iGPGPU<numLoopIter;iGPGPU++)                          
+    const int nIter = (ITERS / WorkGroupThreads) + 1;     
+        for(int iGPGPU=0;iGPGPU<nIter;iGPGPU++)                          
         {                                                       
             const int loopId = threadId + WorkGroupThreads * iGPGPU; 
             if(loopId < ITERS)                                  
