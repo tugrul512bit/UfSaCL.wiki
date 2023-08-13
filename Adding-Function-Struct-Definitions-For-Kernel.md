@@ -7,8 +7,8 @@
                ...            
         )");
 
-        sim.addFunctionDefinition(std::string("#define nParticles ")+std::to_string(N));
-        sim.addFunctionDefinition(R"(
+ sim.addFunctionDefinition(std::string("#define nParticles ")+std::to_string(N));
+ sim.addFunctionDefinition(R"(
             inline void calcForce(
                 const float x1, 
                 const float y1,
@@ -24,6 +24,6 @@
                 *fx = dx * r3;
                 *fy = dy * r3;
             }
-        )");
-        sim.build();
+ )");
+ sim.build();
 ```
