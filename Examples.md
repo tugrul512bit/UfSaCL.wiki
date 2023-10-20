@@ -117,6 +117,7 @@ NVIDIA GeForce RTX 4070 computed 61% of total work
 NVIDIA GeForce RTX 4060 Ti computed 39% of total work
 ---------------
 y = 0.132322 + (1.92231 * x) +  (-2.0096 * x^2) +  (0.973403 * x^3)
+```
 
 ---
 
