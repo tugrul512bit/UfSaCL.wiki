@@ -302,9 +302,9 @@ output for 200k objects/clones, numReHeating = 15, coolingRate=1.01, after 10 mi
 
 - learns square-root of values between 0.0 and 1.0
 - 13 parameters
-- 1000 input-output training pairs (simple scalar x,sqrt(x))
-- 10000 simulated annealing operations in parallel
-- 49 seconds
+- 250000 input-output training pairs (simple scalar x,sqrt(x))
+- 5000 simulated annealing operations in parallel
+- 6 seconds to train
 
 ```C++
 #include"UfSaCL.h"
@@ -319,99 +319,112 @@ int main()
         // train a neural-network to compute square-root of x
         // single layer with 8 neurons + 1 output combining neuron with simple summation
         // 16 (1 bias + 1 multiplier before tanh per neuron) + 8 (multipliers of output's input) + 1 (bias of output)
-        UFSACL::UltraFastSimulatedAnnealing<16+8+1, 10000> sim(R"(
-                // local is in-chip memory with low-latency & high-bandwidth access
-                local float neuronResults[8];
+        UFSACL::UltraFastSimulatedAnnealing<16 + 8 + 1, 5000> sim(R"(
+     
                 const int nData = numTrainingData[0];
+                double energyLocal = 0.0f;
 
                 // do same work for each pair of input-output & compute error (as energy for simulated annealing)
-                for(int i=0;i<nData;i++)
+                // this parallel for loop is not per workitem but works on all workitems at once, so any local variables (energyLocal) only visible by themselves
+                parallelFor(nData,
                 {
-                        parallelFor(8,
+                        int i=loopId;
+
+                        float output = 0.0f;
+                     
+                        for(int neuronId=0;neuronId<8;neuronId++)
                         {
-                            const int neuronId = loopId;
+                            
                             // neuron bias
-                            const float bias = parameters[neuronId*2];
+                            const float bias = parameters[neuronId*2]*2 - 1;
 
                             // neuron input multiplier
-                            const float mult = parameters[neuronId*2+1];
+                            const float mult = parameters[neuronId*2+1]*2 - 1;
 
                             // neuron output multiplier (actually input of the last neuron on output)
-                            const float multOut = parameters[16+neuronId];
+                            const float multOut = parameters[16+neuronId]*2 - 1;
 
-                            neuronResults[neuronId] = tanh(mult * trainingInput[i] + bias) * multOut;                 
-                       
-                        });
+                            float result = tanh(mult * trainingInput[i] + bias) * multOut;  
 
-                        barrier(CLK_LOCAL_MEM_FENCE);
-
-                        // parallel reduction of results (256 threads per block = up to 512 data elements supported, or use parallelForWithBarrier for bigger arrays)
-                        for(unsigned int j=4;j>=1;j>>=1)
-                        {
-                            if(threadId<j)
-                                neuronResults[threadId]+=neuronResults[threadId+j];
-                            barrier(CLK_LOCAL_MEM_FENCE);
+                            output += result;
                         }
 
                         // bias of output
-                        float result = tanh(neuronResults[0] + parameters[16+8]);
+                        float result = tanh(output + parameters[16+8]*2 - 1);
 
-                        // compute error if its first thread, (no need to duplicate same energy)
-                        if(threadId == 0)
-                        {
-                            float diff = result - trainingOutput[i]; // how much error did it have against training data?
-                            energy += diff * diff;
-                        }
-                }
+                        // how much error did it have against training data?                            
+                        float diff = result - trainingOutput[i]; 
+                        energyLocal += pow(fabs(diff),0.1f);
+                        
+                });
+
+                energy += energyLocal;
                 
         )");
 
-        const int nTrainingData = 1000;
+        const int nTrainingData =250000;
         std::vector<float> trainingDataInput(nTrainingData);
         std::vector<float> trainingDataOutput(nTrainingData);
         std::vector<int> numTrainingData = { nTrainingData };
         for (int i = 0; i < nTrainingData; i++)
         {
-            trainingDataInput[i] = i/(float)nTrainingData;
-            trainingDataOutput[i] = std::sqrt(trainingDataInput[i]);
+            trainingDataInput[i] = i / (double)nTrainingData;
+            trainingDataOutput[i] = std::sqrt((double)trainingDataInput[i]);
         }
         sim.addUserInput("trainingInput", trainingDataInput);
         sim.addUserInput("trainingOutput", trainingDataOutput);
         sim.addUserInput("numTrainingData", numTrainingData);
         sim.build();
-        float startTemperature = 1.0f; 
-        float stopTemperature = 0.0001f; 
-        float coolingRate = 1.25f;
+        float startTemperature = 1.0f;
+        float stopTemperature = 0.001f;
+        float coolingRate = 1.5f;
         bool debugPerformance = false;
         bool debugDevice = false;
         bool debugEnergy = true;
-        int numReHeating = 15; 
+        int numReHeating = 3;
         std::vector<float> prm = sim.run(
-            startTemperature, stopTemperature, coolingRate, numReHeating, 
+            startTemperature, stopTemperature, coolingRate, numReHeating,
             debugPerformance, debugDevice, debugEnergy,
-            [](float * optimizedParameters) {
+            [](float* optimizedParameters) {
                 // callback that is called whenever a better(lower) energy is found
                 // do something with the optimized parameters
-                float inp = 0.5f ;
+                float inp = 0.5f;
                 float out = 0.0f;
                 for (int i = 0; i < 8; i++)
-                {                    
-                    const float bias = optimizedParameters[i * 2];
+                {
+                    const float bias = optimizedParameters[i * 2] * 2 - 1;
 
                     // neuron input multiplier
-                    const float mult = optimizedParameters[i * 2 + 1];
+                    const float mult = optimizedParameters[i * 2 + 1] * 2 - 1;
 
                     // neuron output multiplier (actually input of the last neuron on output)
-                    const float multOut = optimizedParameters[16 + i];
+                    const float multOut = optimizedParameters[16 + i] * 2 - 1;
 
                     out += std::tanh(mult * inp + bias) * multOut;
                 }
-                std::cout << "sqrt(0.5f)=" << std::tanh(out + (optimizedParameters[16 + 8] ) ) << std::endl;
+                std::cout << "sqrt(0.5f)=" << std::tanh(out + (optimizedParameters[16 + 8] * 2 - 1)) << std::endl;
                 std::cout << "------" << std::endl;
             }
         );
 
- 
+        for (float inp = 0.1515; inp < 0.9595; inp += 0.1)
+        {
+         
+            float out = 0.0f;
+            for (int i = 0; i < 8; i++)
+            {
+                const float bias = prm[i * 2]*2 - 1;
+
+                // neuron input multiplier
+                const float mult = prm[i * 2 + 1] * 2 - 1;
+
+                // neuron output multiplier (actually input of the last neuron on output)
+                const float multOut = prm[16 + i] * 2 - 1;
+
+                out += std::tanh(mult * inp + bias) * multOut;
+            }
+            std::cout << "sqrt("<<inp<<")=" << std::tanh(out + (prm[16 + 8] * 2 - 1))<<"  error = "<<(std::tanh(out + (prm[16 + 8] * 2 - 1)) - std::sqrt(inp))/std::sqrt(inp) * 100<<"%" << std::endl;
+        }
 
     }
     catch (std::exception& ex)
@@ -425,21 +438,27 @@ int main()
 output:
 
 ```
-lower energy found: 41.1232
-sqrt(0.5f)=0.854118
 ...
-lower energy found: 0.702966
-sqrt(0.5f)=0.73208
+lower energy found: 149512
+sqrt(0.5f)=0.70707
 ------
-lower energy found: 0.702956
-sqrt(0.5f)=0.732075
+lower energy found: 149509
+sqrt(0.5f)=0.707077
 ------
-total computation-time=49.4567 seconds (this includes debugging console-output that is slow)
+total computation-time=6.12976 seconds (this includes debugging console-output that is slow)
 ---------------
 OpenCL device info:
-GeForce GT 1030 computed 16.76% of total work
-gfx1036 computed 14.31% of total work
-AMD Ryzen 9 7900 12-Core Processor computed 68.93% of total work
+NVIDIA GeForce RTX 4070 computed 56.9% of total work
+NVIDIA GeForce RTX 4060 Ti computed 43.1% of total work
 ---------------
+sqrt(0.1515)=0.404975  error = 4.04509%
+sqrt(0.2515)=0.503513  error = 0.401831%
+sqrt(0.3515)=0.592673  error = -0.0338904%
+sqrt(0.4515)=0.67213  error = 0.0286253%
+sqrt(0.5515)=0.741573  error = -0.142368%
+sqrt(0.6515)=0.800799  error = -0.787582%
+sqrt(0.7515)=0.84987  error = -1.96343%
+sqrt(0.8515)=0.889257  error = -3.63158%
+sqrt(0.9515)=0.919855  error = -5.6993%
 ```
 
