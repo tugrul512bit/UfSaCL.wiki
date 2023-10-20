@@ -4,20 +4,20 @@
 #include"UfSaCL.h"
 #include<vector>
 #include<iostream>
-// polynomial curve-fitting sample with 20000 data points & 5 polynomial coefficients
-// normally this would take too much time on just single-thread version but it completes in 12 seconds with a low-end GPU and a high-end CPU
+// polynomial curve-fitting sample with 200000 data points & 4 polynomial coefficients
+// normally this would take too much time on just single-thread version but it completes in 1.6 seconds with RTX4070 + RTX4060ti
 int main()
 {
     try
     {
         // trying to approximate square-root algorithm in (0,1) input range by a polynomial
         // y = f(x) = y = c0 + x * c1 + x^2 * c2 + x^3 * c3
-        const int N = 20000;
+        const int N = 200000;
         std::vector<float> dataPointsX;
         std::vector<float> dataPointsY;
         for (int i = 0; i < N; i++)
         {
-            float x = i  / (float) N;
+            float x = i / (float)N;
             float y = std::sqrt(x);
             dataPointsX.push_back(x);
             dataPointsY.push_back(y);
@@ -25,10 +25,10 @@ int main()
 
         // 4 parameters: c0,c1,c2,c3 of polynomial y = c0 + c1*x + c2*x^2 + c3*x^3
         // 100000 clones in parallel
-        UFSACL::UltraFastSimulatedAnnealing<4, 100000> sim(
-            std::string("#define NUM_POINTS ") + std::to_string(N) + 
+        UFSACL::UltraFastSimulatedAnnealing<4, 10000> sim(
+            std::string("#define NUM_POINTS ") + std::to_string(N) +
             std::string(
-            R"(
+                R"(
                 // 256 threads looping "nIter" times to compute NUM_POINTS data points error (energy)
                 const int nIter = (NUM_POINTS / WorkGroupThreads) + 1;
                 for(int i=0;i<nIter;i++)
@@ -65,11 +65,11 @@ int main()
         sim.addUserInput("dataPointsX", dataPointsX);
         sim.addUserInput("dataPointsY", dataPointsY);
         sim.build();
-        std::vector<float> prm = sim.run(1.0f, 0.001f, 2.0f,25,false,false,true);
-        
-        std::cout << "y = " << (prm[0]-0.5f)*1000.0f << " + (" << (prm[1] - 0.5f) * 1000.0f << " * x) + " << " (" << (prm[2] - 0.5f) * 1000.0f << " * x^2) + " << " (" << (prm[3] - 0.5f) * 1000.0f << " * x^3)" << std::endl;
-        
-        
+        std::vector<float> prm = sim.run(1.0f, 0.001f, 2.0f, 25, false, false, true);
+
+        std::cout << "y = " << (prm[0] - 0.5f) * 1000.0f << " + (" << (prm[1] - 0.5f) * 1000.0f << " * x) + " << " (" << (prm[2] - 0.5f) * 1000.0f << " * x^2) + " << " (" << (prm[3] - 0.5f) * 1000.0f << " * x^3)" << std::endl;
+
+
 
     }
     catch (std::exception& ex)
@@ -80,26 +80,43 @@ int main()
 }
 ```
 
-output:
+output after 1.6 seconds:
 
 ```
-lower energy found: 737634
-lower energy found: 209079
-lower energy found: 26445.2
-lower energy found: 11496.1
-lower energy found: 1097.19
-lower energy found: 553.719
-lower energy found: 30.4808
-lower energy found: 24.536
-lower energy found: 7.72375
-lower energy found: 5.25135
-lower energy found: 3.46719
-lower energy found: 2.87768
-lower energy found: 2.63414
-lower energy found: 2.61885
-y = 0.128508 + (1.92243 * x) +  (-1.96072 * x^2) +  (0.929654 * x^3)
-```
-the resulting polynomial is partially overlapping with graph of square-root function in range (0,1). With 12-core ryzen cpu and gt-1030 gpu, it takes 20 seconds to complete. This is with 100k clones. Decrease number of clones to get result faster with less accuracy.
+lower energy found: 38.7319
+reheating. num reheats left=23
+reheating. num reheats left=22
+lower energy found: 35.5697
+reheating. num reheats left=21
+reheating. num reheats left=20
+lower energy found: 28.4186
+reheating. num reheats left=19
+reheating. num reheats left=18
+reheating. num reheats left=17
+reheating. num reheats left=16
+lower energy found: 28.3671
+reheating. num reheats left=15
+reheating. num reheats left=14
+reheating. num reheats left=13
+reheating. num reheats left=12
+reheating. num reheats left=11
+reheating. num reheats left=10
+reheating. num reheats left=9
+reheating. num reheats left=8
+reheating. num reheats left=7
+reheating. num reheats left=6
+reheating. num reheats left=5
+reheating. num reheats left=4
+reheating. num reheats left=3
+reheating. num reheats left=2
+reheating. num reheats left=1
+total computation-time=1.64907 seconds (this includes debugging console-output that is slow)
+---------------
+OpenCL device info:
+NVIDIA GeForce RTX 4070 computed 61% of total work
+NVIDIA GeForce RTX 4060 Ti computed 39% of total work
+---------------
+y = 0.132322 + (1.92231 * x) +  (-2.0096 * x^2) +  (0.973403 * x^3)
 
 ---
 
