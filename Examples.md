@@ -156,7 +156,7 @@ int main()
                             const float r2 = dx*dx + dy*dy;
                             if(r2<1.0f)
                             {
-                                energy += (1.0f - r2)*(1.0f - r2); // with smoothing to counter division-by-zero
+                                energy += (1.0f - r2)*(1.0f - r2);
                             }
                         }
 
